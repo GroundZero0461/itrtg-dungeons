@@ -196,7 +196,7 @@ function PetCard({ pet, onDragStart, onDrop, onClassChange }) {
       )}
       <div className="pet-image">
         <img
-          src={`/pet-images/${encodeURIComponent(pet.name)}.png`}
+          src={`${import.meta.env.BASE_URL}pet-images/${encodeURIComponent(pet.name)}.png`}
           alt={`${pet.name} evolved`}
           onError={e => {
             e.currentTarget.style.display = "none";
