@@ -14,6 +14,57 @@ const DUNGEONS = [
   "Forest",
 ];
 
+const PET_CLASSES = [
+  "Adventurer",
+  "Alchemist",
+  "Assassin",
+  "Blacksmith",
+  "Defender",
+  "Mage",
+  "None",
+  "Rogue",
+  "Supporter",
+];
+
+const DUNGEON_EVENTS = {
+  Scrapyard: [
+    { depth: 1, name: "Cursed Chest", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 2, name: "Treasure", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 3, name: "Floating Shrine", requirements: [{ type: "element", value: "Wind", count: 2 }] },
+    { depth: 3, name: "Monster Prodigy", requirements: [{ type: "class", value: "Assassin", count: 2 }] },
+  ],
+  "Water Temple": [
+    { depth: 1, name: "Deep Sea Treasure", requirements: [{ type: "element", value: "Water", count: 3 }] },
+    { depth: 1, name: "Unattended Weapons", requirements: [{ type: "class", value: "Blacksmith", count: 1 }] },
+    { depth: 2, name: "Hidden Library", requirements: [{ type: "class", value: "Supporter", count: 2 }] },
+    { depth: 2, name: "Treasure", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 3, name: "Hidden Library", requirements: [{ type: "class", value: "Supporter", count: 2 }] },
+    { depth: 3, name: "Deep Sea Treasure", requirements: [{ type: "element", value: "Water", count: 3 }] },
+  ],
+  Volcano: [
+    { depth: 1, name: "Lava Filled Corridor", requirements: [{ type: "element", value: "Fire", count: 3 }] },
+    { depth: 1, name: "Burning Weapons", requirements: [{ type: "element", value: "Fire", count: 1 }, { type: "class", value: "Blacksmith", count: 1 }] },
+    { depth: 2, name: "Lava Filled Corridor", requirements: [{ type: "element", value: "Fire", count: 3 }] },
+    { depth: 2, name: "Cursed Chest", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 3, name: "Spikes", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 3, name: "Lava Filled Corridor", requirements: [{ type: "element", value: "Fire", count: 3 }] },
+    { depth: 3, name: "Burning Weapons", requirements: [{ type: "element", value: "Fire", count: 1 }, { type: "class", value: "Blacksmith", count: 1 }] },
+  ],
+  Mountain: [
+    { depth: 1, name: "Floating Shrine", requirements: [{ type: "element", value: "Wind", count: 2 }] },
+    { depth: 1, name: "Unattended Weapons", requirements: [{ type: "class", value: "Blacksmith", count: 1 }] },
+    { depth: 2, name: "Crushing Landslide", requirements: [{ type: "class", value: "Defender", count: 2 }] },
+    { depth: 2, name: "Treasure", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 3, name: "Spikes", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 3, name: "Portal From Beyond", requirements: [{ type: "element", value: "Neutral", count: 2 }, { type: "class", value: "Mage", count: 1 }] },
+    { depth: 3, name: "Crushing Landslide", requirements: [{ type: "class", value: "Defender", count: 2 }] },
+  ],
+  Forest: [
+    { depth: 2, name: "Treasure", requirements: [{ type: "class", value: "Rogue", count: 1 }] },
+    { depth: 3, name: "Monster Prodigy", requirements: [{ type: "class", value: "Assassin", count: 2 }] },
+  ],
+};
+
 const STORAGE_KEY = "itrtg-pet-manager-v1";
 
 function parseExport(text) {
@@ -47,8 +98,10 @@ function parseExport(text) {
     return {
       id: `${get("Name")}-${i}`,
       name: get("Name"),
+      element: get("Element"),
       dungeonLevel: get("Dungeon Level"),
       petClass: get("Class"),
+      originalPetClass: get("Class"),
       classLevel: get("Class Level"),
       unlocked: get("Unlocked").toLowerCase() === "yes",
       action: DUNGEONS.includes(action) ? action : "Available",
@@ -56,13 +109,38 @@ function parseExport(text) {
   }).filter(p => p.name);
 }
 
-function PetCard({ pet, onDragStart, onDrop }) {
+function PetCard({ pet, onDragStart, onDrop, onClassChange }) {
   const cardRef = useRef(null);
+  const classEditButtonRef = useRef(null);
+  const classMenuRef = useRef(null);
+  const [editingClass, setEditingClass] = useState(false);
+  const classChanged = pet.petClass !== pet.originalPetClass;
+
+  useEffect(() => {
+    if (!editingClass) return;
+
+    function closeOnOutsidePointer(event) {
+      if (!(event.target instanceof Node)) return;
+      if (
+        classMenuRef.current?.contains(event.target) ||
+        classEditButtonRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+
+      setEditingClass(false);
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+    };
+  }, [editingClass]);
 
   return (
     <div
       ref={cardRef}
-      className="pet-card"
+      className={`pet-card ${editingClass ? "pet-card-editing" : ""}`}
       draggable
       onDragStart={e => {
         e.dataTransfer.setData("petId", pet.id);
@@ -77,6 +155,45 @@ function PetCard({ pet, onDragStart, onDrop }) {
         );
       }}
     >
+      <button
+        ref={classEditButtonRef}
+        type="button"
+        className="pet-class-edit"
+        aria-label={`Change ${pet.name}'s class`}
+        aria-expanded={editingClass}
+        title="Change pet class"
+        draggable={false}
+        onDragStart={e => e.stopPropagation()}
+        onClick={e => {
+          e.stopPropagation();
+          setEditingClass(open => !open);
+        }}
+      >
+        ⚙
+      </button>
+      {editingClass && (
+        <div
+          ref={classMenuRef}
+          className="pet-class-menu"
+          onClick={e => e.stopPropagation()}
+        >
+          <label htmlFor={`pet-class-${pet.id}`}>Pet class</label>
+          <select
+            id={`pet-class-${pet.id}`}
+            value={pet.petClass}
+            draggable={false}
+            onDragStart={e => e.stopPropagation()}
+            onChange={e => {
+              onClassChange?.(pet.id, e.target.value);
+              setEditingClass(false);
+            }}
+          >
+            {PET_CLASSES.map(petClass => (
+              <option key={petClass} value={petClass}>{petClass}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="pet-image">
         <img
           src={`/pet-images/${encodeURIComponent(pet.name)}.png`}
@@ -90,7 +207,10 @@ function PetCard({ pet, onDragStart, onDrop }) {
       <div className="pet-info">
         <strong>{pet.name}</strong>
         <span>Dungeon Lv. {pet.dungeonLevel}</span>
-        <span>
+        <span
+          className={`pet-class-line ${classChanged ? "pet-class-changed" : ""}`}
+          title={classChanged ? `Changed from ${pet.originalPetClass}` : undefined}
+        >
           {pet.petClass} · Lv. {pet.classLevel}
         </span>
       </div>
@@ -101,7 +221,13 @@ function PetCard({ pet, onDragStart, onDrop }) {
 function App() {
   const [pets, setPets] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      const savedPets = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      if (!Array.isArray(savedPets)) return [];
+
+      return savedPets.map(pet => ({
+        ...pet,
+        originalPetClass: pet.originalPetClass ?? pet.petClass ?? "None",
+      }));
     } catch {
       return [];
     }
@@ -162,12 +288,31 @@ function App() {
       const sourceAction = source.action;
       const targetAction = target.action;
 
+      if (sourceAction === targetAction) {
+        if (!DUNGEONS.includes(sourceAction)) return current;
+
+        const reordered = [...current];
+        const sourceIndex = reordered.findIndex(p => p.id === sourceId);
+        const targetIndex = reordered.findIndex(p => p.id === targetId);
+        [reordered[sourceIndex], reordered[targetIndex]] = [
+          reordered[targetIndex],
+          reordered[sourceIndex],
+        ];
+        return reordered;
+      }
+
       return current.map(p => {
         if (p.id === sourceId) return { ...p, action: targetAction };
         if (p.id === targetId) return { ...p, action: sourceAction };
         return p;
       });
     });
+  }
+
+  function changePetClass(petId, petClass) {
+    setPets(current => current.map(pet =>
+      pet.id === petId ? { ...pet, petClass } : pet
+    ));
   }
 
   function moveToEmpty(sourceId, destination) {
@@ -198,6 +343,7 @@ function App() {
         pet={pet}
         onDragStart={setDragged}
         onDrop={movePet}
+        onClassChange={changePetClass}
       />
     );
   }
@@ -232,6 +378,76 @@ function App() {
           ))
         }
       </div>
+    );
+  }
+
+  function renderDungeonEvents(dungeon, team) {
+    const events = DUNGEON_EVENTS[dungeon];
+    if (!events.length) return null;
+
+    const eventResults = events.map(event => {
+      const counts = event.requirements.map(requirement => ({
+        ...requirement,
+        actual: team.filter(pet =>
+          requirement.type === "element"
+            ? pet.name === "Chameleon" ||
+              (pet.name === "Spoon"
+                ? requirement.value !== "Neutral"
+                : pet.element === requirement.value)
+            : pet.petClass === requirement.value ||
+              ["Book", "Nothing", "Nugget"].includes(pet.name)
+        ).length,
+      }));
+
+      return {
+        ...event,
+        counts,
+        passed: counts.every(
+          requirement => requirement.actual >= requirement.count
+        ),
+      };
+    });
+
+    const passedCount = eventResults.filter(event => event.passed).length;
+
+    return (
+      <details className="dungeon-events">
+        <summary className="events-summary">
+          <span>Events and Traps</span>
+          <span className={`event-summary-count ${passedCount === events.length ? "event-summary-all-passed" : ""}`}>
+            {passedCount}/{events.length} pass
+          </span>
+        </summary>
+        <div className="events-content">
+          {[1, 2, 3].map(depth => {
+            const depthEvents = eventResults.filter(event => event.depth === depth);
+            if (!depthEvents.length) return null;
+
+            return (
+              <section className="event-depth" key={depth}>
+                <h5>D{depth}</h5>
+                <div className="event-list">
+                  {depthEvents.map(event => (
+                    <div className={`event-card ${event.passed ? "event-passed" : "event-unmet"}`} key={event.name}>
+                      <div className="event-heading">
+                        <strong>{event.name}</strong>
+                        <span className="event-status">{event.passed ? "Pass" : "Not met"}</span>
+                      </div>
+                      <ul>
+                        {event.counts.map(requirement => (
+                          <li key={`${requirement.type}-${requirement.value}`}>
+                            {requirement.value}: {Math.min(requirement.actual, requirement.count)}/{requirement.count}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </details>
     );
   }
 
@@ -274,8 +490,12 @@ function App() {
           <p>
             This tool helps you build your (or someone else's) teams. To help someone else, they need to send you their pet export, 
             then you can arrange teams and send them a screenshot of the final teams.
-            The order of pets in the team is determined by the default sort of pets, and can't be changed.
-            This tool doesn't include Infinity Tower teams.
+            <br />
+            The initial order of pets in the team is determined by the default sort of pets,
+            and doesn't necessarily match what is actually in game.
+            <br />
+            This tool doesn't include Infinity Towers or D4, as it's assumed that players have a
+            better understanding of team composition when they reach that point.
           </p>
         </div>
 
@@ -314,20 +534,18 @@ function App() {
         </section>
       ) : (
         <>
-          <section className="summary">
-            <div><strong>{pets.length}</strong><span>Total Pets</span></div>
-            <div><strong>{pets.length - available.length}</strong><span>In Dungeons</span></div>
-            <div><strong>{available.length}</strong><span>Available</span></div>
-            <div><strong>5</strong><span>Dungeons</span></div>
-          </section>
-
           <section>
             <div className="section-heading">
               <div>
                 <h2>Dungeon Teams</h2>
-                <p>Drag pets onto other pets to swap assignments.</p>
+                <p>Drag a pet onto another pet to swap teams or rearrange the team.</p>
               </div>
             </div>
+            {pets.some(pet => !pet.element) && (
+              <p className="element-warning">
+                Some saved pets have no element data. Re-import a pet export to enable accurate element event checks.
+              </p>
+            )}
 
             <div className="dungeon-list">
               {DUNGEONS.map((name, i) => (
@@ -340,12 +558,10 @@ function App() {
                       moveToEmpty(dragged.id, name);
                     }
                   }}
+                  style={{ paddingBottom: 10 }}
                 >
                   <div className="dungeon-header">
                     <div>
-                      <span className="dungeon-number">
-                        DUNGEON 0{i + 1}
-                      </span>
                       <h3>{name}</h3>
                     </div>
                     <span className="team-count">
@@ -358,6 +574,7 @@ function App() {
                     teams[name].map(renderPet),
                     teams[name].length
                   )}
+                  {renderDungeonEvents(name, teams[name])}
                 </article>
               ))}
             </div>

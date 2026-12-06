@@ -26,7 +26,7 @@ button {
 button:hover { background: #906ff0; }
 
 .app {
-  max-width: 1250px;
+  max-width: 1450px;
   margin: auto;
   padding: 35px 24px;
 }
@@ -84,12 +84,25 @@ p { color: #9999ac; font-size: 13px; }
 .section-heading h2 { margin-bottom: 4px; }
 .section-heading p { margin-top: 0; }
 
-.dungeon-list { display: grid; gap: 18px; }
+.element-warning {
+  margin: -4px 0 16px;
+  padding: 10px 12px;
+  border: 1px solid #6b5830;
+  border-radius: 8px;
+  color: #e4c87b;
+  background: #2a2519;
+}
 
-.dungeon { border-left: 4px solid #7957db; }
+.dungeon-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.dungeon { border-left: 4px solid #4d4958; }
 .dungeon-1 { border-left-color: #349ed0; }
-.dungeon-2 { border-left-color: #d86c48; }
-.dungeon-3 { border-left-color: #bd9a54; }
+.dungeon-2 { border-left-color: #d83c28; }
+.dungeon-3 { border-left-color: #ffffff; }
 .dungeon-4 { border-left-color: #53a779; }
 
 .dungeon-header {
@@ -97,6 +110,126 @@ p { color: #9999ac; font-size: 13px; }
   justify-content: space-between;
   align-items: center;
   margin-bottom: 18px;
+}
+
+.dungeon-events {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #2b2b3b;
+}
+
+.events-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  color: #d7d1ed;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.events-summary::-webkit-details-marker { display: none; }
+
+.events-summary::before {
+  width: 12px;
+  color: #a58be9;
+  content: "+";
+  text-align: center;
+}
+
+.dungeon-events[open] > .events-summary::before { content: "-"; }
+
+.event-summary-count {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 12px;
+  color: #c2b1f4;
+  background: #292938;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.event-summary-all-passed {
+  color: #78c99b;
+  background: #20352a;
+}
+
+.events-content { padding-top: 7px; }
+
+.events-summary:focus-visible {
+  outline: 2px solid #a58be9;
+  outline-offset: 3px;
+}
+
+.event-depth {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 7px;
+  align-items: start;
+}
+
+.event-depth + .event-depth { margin-top: 6px; }
+
+.event-depth h5 {
+  margin: 4px 0 0;
+  color: #a58be9;
+  font-size: 10px;
+  letter-spacing: .5px;
+}
+
+.event-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+
+.event-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid #373747;
+  border-radius: 7px;
+  background: #20202c;
+}
+
+.event-passed { border-left: 3px solid #53a779; }
+.event-unmet { border-left: 3px solid #c76868; }
+
+.event-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 11px;
+}
+
+.event-status {
+  color: #9999ac;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.event-passed .event-status { color: #78c99b; }
+.event-unmet .event-status { color: #ee8989; }
+
+.event-card ul {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  color: #aaaaba;
+  font-size: 10px;
+  list-style: none;
 }
 
 .team-count {
@@ -115,7 +248,12 @@ p { color: #9999ac; font-size: 13px; }
   min-height: 110px;
 }
 
+.dungeon .pet-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .pet-card {
+  position: relative;
   background: #242431;
   border: 1px solid #373747;
   border-radius: 10px;
@@ -134,6 +272,67 @@ p { color: #9999ac; font-size: 13px; }
 }
 
 .pet-card:active { cursor: grabbing; }
+
+.pet-card-editing {
+  z-index: 4;
+  border-color: #a58be9;
+}
+
+.pet-class-edit {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  color: #aaaaba;
+  background: #343445;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.pet-class-edit:hover { background: #7957db; }
+
+.pet-class-menu {
+  position: absolute;
+  top: 32px;
+  right: 5px;
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  width: 160px;
+  max-width: calc(100vw - 32px);
+  padding: 9px;
+  border: 1px solid #49495d;
+  border-radius: 8px;
+  background: #191923;
+  box-shadow: 0 8px 20px #0009;
+  cursor: default;
+}
+
+.pet-class-menu label {
+  color: #aaaaba;
+  font-size: 10px;
+}
+
+.pet-class-menu select {
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid #49495d;
+  border-radius: 5px;
+  color: #eeeef5;
+  background: #11111a;
+  font: inherit;
+  font-size: 11px;
+}
+
+.pet-class-menu select:focus-visible {
+  outline: 1px solid #a58be9;
+}
 
 .pet-image {
   width: 54px;
@@ -159,6 +358,7 @@ p { color: #9999ac; font-size: 13px; }
   flex-direction: column;
   gap: 5px;
   min-width: 0;
+  padding-right: 20px;
   font-size: 11px;
   color: #aaaaba;
 }
@@ -167,6 +367,26 @@ p { color: #9999ac; font-size: 13px; }
   color: #f1efff;
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.pet-class-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.pet-class-changed { color: #f0c66c; }
+
+.class-change-badge {
+  padding: 1px 4px;
+  border-radius: 5px;
+  color: #f0c66c;
+  background: #45371d;
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .empty-slot {
@@ -220,6 +440,10 @@ footer {
   .pet-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
+@media(max-width: 1100px) {
+  .dungeon-list { grid-template-columns: 1fr; }
+}
+
 @media(max-width: 550px) {
   .app { padding: 20px 12px; }
   .header { align-items: flex-start; flex-direction: column; }
@@ -227,6 +451,11 @@ footer {
   .pet-grid { grid-template-columns: repeat(2, 1fr); }
   .pet-card { padding: 7px; }
   .pet-image { width: 42px; height: 42px; }
+  .dungeon .pet-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dungeon .pet-info { padding-right: 0; }
 }
 
 .pet-image img {
