@@ -109,7 +109,7 @@ function parseExport(text) {
   }).filter(p => p.name);
 }
 
-function PetCard({ pet, onDragStart, onDrop, onClassChange }) {
+function PetCard({ pet, onDragStart, onDragEnd, onDrop, onClassChange }) {
   const cardRef = useRef(null);
   const classEditButtonRef = useRef(null);
   const classMenuRef = useRef(null);
@@ -146,6 +146,7 @@ function PetCard({ pet, onDragStart, onDrop, onClassChange }) {
         e.dataTransfer.setData("petId", pet.id);
         onDragStart?.(pet);
       }}
+      onDragEnd={() => onDragEnd?.(pet.id)}
       onDragOver={e => e.preventDefault()}
       onDrop={e => {
         e.preventDefault();
@@ -238,6 +239,7 @@ function App() {
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [dragged, setDragged] = useState(null);
+  const dropHandled = useRef(false);
   const [hideCrafters, setHideCrafters] = useState(false);
   const [hideAdventurers, setHideAdventurers] = useState(false);
   const [hideUnevolved, setHideUnevolved] = useState(false);
@@ -245,6 +247,48 @@ function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(pets));
   }, [pets]);
+
+  useEffect(() => {
+    if (!dragged) return;
+
+    let pointerY = window.innerHeight / 2;
+    let animationFrame;
+
+    function scrollAtEdges() {
+      const edgeSize = Math.min(100, window.innerHeight / 3);
+      const maxSpeed = 12;
+
+      if (pointerY < edgeSize) {
+        const speed = Math.min(
+          maxSpeed,
+          Math.ceil(maxSpeed * (edgeSize - pointerY) / edgeSize)
+        );
+        window.scrollBy(0, -speed);
+      } else if (pointerY > window.innerHeight - edgeSize) {
+        const speed = Math.min(
+          maxSpeed,
+          Math.ceil(
+            maxSpeed * (pointerY - (window.innerHeight - edgeSize)) / edgeSize
+          )
+        );
+        window.scrollBy(0, speed);
+      }
+
+      animationFrame = window.requestAnimationFrame(scrollAtEdges);
+    }
+
+    function trackDragPosition(event) {
+      pointerY = event.clientY;
+    }
+
+    window.addEventListener("dragover", trackDragPosition, true);
+    animationFrame = window.requestAnimationFrame(scrollAtEdges);
+
+    return () => {
+      window.removeEventListener("dragover", trackDragPosition, true);
+      window.cancelAnimationFrame(animationFrame);
+    };
+  }, [dragged]);
 
   const teams = useMemo(() => {
     return Object.fromEntries(
@@ -336,13 +380,32 @@ function App() {
     });
   }
 
+  function startDragging(pet) {
+    dropHandled.current = false;
+    setDragged(pet);
+  }
+
+  function endDragging(petId) {
+    if (!dropHandled.current) {
+      moveToEmpty(petId, "Available");
+    }
+    dropHandled.current = false;
+    setDragged(null);
+  }
+
+  function handlePetDrop(sourceId, targetId) {
+    dropHandled.current = true;
+    movePet(sourceId, targetId);
+  }
+
   function renderPet(pet) {
     return (
       <PetCard
         key={pet.id}
         pet={pet}
-        onDragStart={setDragged}
-        onDrop={movePet}
+        onDragStart={startDragging}
+        onDragEnd={endDragging}
+        onDrop={handlePetDrop}
         onClassChange={changePetClass}
       />
     );
@@ -355,6 +418,7 @@ function App() {
         onDragOver={e => e.preventDefault()}
         onDrop={e => {
           if (e.target === e.currentTarget && dragged) {
+            dropHandled.current = true;
             moveToEmpty(dragged.id, destination);
           }
           setDragged(null);
@@ -370,7 +434,10 @@ function App() {
               onDrop={e => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (dragged) moveToEmpty(dragged.id, destination);
+                if (dragged) {
+                  dropHandled.current = true;
+                  moveToEmpty(dragged.id, destination);
+                }
               }}
             >
               <span>+ Drop pet here</span>
@@ -538,7 +605,7 @@ function App() {
             <div className="section-heading">
               <div>
                 <h2>Dungeon Teams</h2>
-                <p>Drag a pet onto another pet to swap teams or rearrange the team.</p>
+                <p>Drag a pet onto another pet to swap teams or rearrange the team. Drop a team pet outside a drop zone to return it to Available Pets.</p>
               </div>
             </div>
             {pets.some(pet => !pet.element) && (
@@ -555,6 +622,7 @@ function App() {
                   onDragOver={e => e.preventDefault()}
                   onDrop={e => {
                     if (e.target === e.currentTarget && dragged) {
+                      dropHandled.current = true;
                       moveToEmpty(dragged.id, name);
                     }
                   }}
